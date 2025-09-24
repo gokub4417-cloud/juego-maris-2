@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Juego de Preguntas - Maris</title>
+  <style>
+    body {
+      font-family: 'Arial', sans-serif;
+      background: linear-gradient(135deg, #6a11cb, #2575fc);
+      color: #fff;
+      min-height: 100vh;
+      margin: 0;
+      padding: 24px;
+      text-align: center;
+    }
+
+    h1 { font-size: 36px; margin: 6px 0 12px; }
+    h2 { font-size: 20px; margin: 4px 0 18px; }
+
+    #tablero {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    .num-btn {
+      padding: 18px;
+      font-size: 22px;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      background: #3b0f70;
+      color: #fff;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.25);
+      transition: transform .12s, filter .12s;
+    }
+    .num-btn:hover { transform: translateY(-4px); filter: brightness(1.05); }
+    .num-btn.apagado {
+      background: #231232 !important;
+      color: #7f7f9a !important;
+      cursor: default;
+      opacity: 0.8;
+    }
+
+    #pregunta { margin-top: 28px; font-size: 26px; font-weight: 700; min-height: 62px; }
+    #opciones { margin-top: 18px; display: grid; gap: 14px; justify-items: center; }
+
+    .opcion {
+      width: 78%;
+      max-width: 600px;
+      padding: 14px 18px;
+      font-size: 20px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      background: linear-gradient(90deg,#ffb74d,#ff9800);
+      color: #0b0b0b;
+      font-weight: 700;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.2);
+      transition: transform .09s;
+    }
+    .opcion:hover { transform: translateY(-3px); }
+
+    #contador { font-size: 24px; color: #fff200; margin-top: 18px; font-weight:700; }
+    #puntos { font-size: 22px; font-weight: 800; color: #ffffff; }
+    #mensaje { font-size: 26px; margin-top: 14px; font-weight: 800; }
+
+    /* Robotitos */
+    #robot, #robot-triste {
+      display: none;
+      margin: 20px auto 6px;
+      width: 240px;
+      text-align: center;
+      background: rgba(255,255,255,0.08);
+      padding: 12px;
+      border-radius: 12px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+    }
+    #robot img, #robot-triste img {
+      width: 120px;
+      display:block;
+      margin: 0 auto 8px;
+      animation: bounce .9s infinite;
+    }
+    @keyframes bounce {
+      0%,100%{transform: translateY(0)} 50%{transform: translateY(-12px)}
+    }
+  </style>
+</head>
+<body>
+  <h1>🎮 Juego de  Preguntas - Maris</h1>
+  <h2>Puntuación: <span id="puntos">0</span>/100</h2>
+
+  <div id="tablero"></div>
+
+  <div id="pregunta"></div>
+  <div id="opciones"></div>
+
+  <div id="contador"></div>
+  <div id="mensaje"></div>
+
+  <!-- Robot feliz -->
+  <div id="robot">
+    <img src="mari2.png" alt="Robotito feliz">
+    <div style="font-weight:800; font-size:18px; color:#fff">🤖 ¡Ganaste, felicidades! 🎉</div>
+  </div>
+
+  <!-- Robot triste -->
+  <div id="robot-triste">
+    <img src="mari-triste.png" alt="Robotito triste">
+    <div style="font-weight:800; font-size:18px; color:#fff">😔 Lo intentaste... pero no llegaste a 100</div>
+  </div>
+
+  <!-- Sonidos -->
+  <audio id="sonido-correcto" src="Efecto de sonido respuesta correcta.mp3" preload="auto"></audio>
+  <audio id="sonido-incorrecto" src="Efecto sonido de fallo ( Sonido fail ).mp3" preload="auto"></audio>
+  <audio id="sonido-tic" src="15 second timer with sound [mq_6aiz30kg].mp3" preload="auto"></audio>
+  <audio id="sonido-fracaso" src="Efecto sonido de fallo ( Sonido fail ).mp3" preload="auto"></audio>
+  <audio id="sonido-victoria" src="Efecto de sonido victoria.mp3" preload="auto"></audio>
+  <audio id="sonido-intento" src="lastima.mp3" preload="auto"></audio>
+
+  <script>
+    const preguntasOrigen = [
+      {p:"¿Dónde estudian Yanielka y Raphael?", o:["Universidad Tecnológica de Panamá","Universidad de Panamá, Extensión de Arraiján","Universidad Autónoma de Chiriquí","Instituto Nacional de Panamá"], c:"Universidad de Panamá, Extensión de Arraiján"},
+      {p:"¿Cuál es el origen del nombre “Maris”?", o:["Es un nombre inventado por los creadores del software","Surgió como un relajo que le hicieron a un profesor","Es el nombre de un personaje de un libro de informática","Es un acrónimo de “Máquina Asistente Inteligente”"], c:"Surgió como un relajo que le hicieron a un profesor"},
+      {p:"¿Cuál fue la herramienta principal utilizada para desarrollar a Maris?", o:["Eclipse","Visual Studio Code","NetBeans","Android Studio"], c:"Visual Studio Code"},
+      {p:"¿Cuál es la frase mencionada en la presentación de Maris?", o:["“Si lo puedes imaginar, lo puedes copiar.”","“Si lo puedes visualizar, lo puedes programar.”","“La programación es solo para expertos.”","“Maris es solo un juego de palabras.”"], c:"“Si lo puedes visualizar, lo puedes programar.”"},
+      {p:"¿Cuáles herramientas se utilizaron para crear a Maris?", o:["Visual Studio y Python","Photoshop y Python","Visual Studio y Java","Eclipse y C++"], c:"Visual Studio y Python"},
+      {p:"¿Cuáles librerías se usaron en el desarrollo de Maris?", o:["numpy, pandas, matplotlib","speech_recognition, time, asyncio, edge_tts, pygame.mixer","tkinter, pygame, os","scikit-learn, tensorflow, keras"], c:"speech_recognition, time, asyncio, edge_tts, pygame.mixer"},
+      {p:"¿Cuál fue la justificación de usar Python?", o:["Es compatible con distintas librerías y facilita la detección de errores","Es el lenguaje más difícil de aprender","Solo se usa para videojuegos","No requiere instalación"], c:"Es compatible con distintas librerías y facilita la detección de errores"},
+      {p:"¿Qué es un asistente virtual?", o:["Un robot físico que hace tareas domésticas","Un programa de software diseñado para interactuar con los usuarios","Un lenguaje de programación para computadoras","Un tipo de hardware especializado"], c:"Un programa de software diseñado para interactuar con los usuarios"},
+      {p:"¿Cuál fue la finalidad de crear Maris?", o:["Para jugar videojuegos en la computadora","Para acompañar a estudiantes y docentes, resolviendo dudas y guiando con paciencia","Para reemplazar a los profesores en todas las clases","Para analizar datos financieros"], c:"Para acompañar a estudiantes y docentes, resolviendo dudas y guiando con paciencia"},
+      {p:"¿Qué permite hacer Visual Studio Code en el desarrollo de Maris?", o:["Diseñar gráficos complejos únicamente","Proporcionar un entorno de desarrollo compatible con Python","Ejecutar programas sin escribir código","Crear hardware para Maris"], c:"Proporcionar un entorno de desarrollo compatible con Python"}
+      // Puedes agregar más preguntas aquí siguiendo el mismo formato
+    ];
+
+    let puntos = 0;
+    let preguntasRestantes = [...preguntasOrigen];
+    let timer = null, tiempo = 15; // <-- 15 segundos
+    let preguntaActiva = null, botonActivo = null;
+
+    const tablero = document.getElementById('tablero');
+    const preguntaDiv = document.getElementById('pregunta');
+    const opcionesDiv = document.getElementById('opciones');
+    const contadorDiv = document.getElementById('contador');
+    const puntosSpan = document.getElementById('puntos');
+    const mensajeDiv = document.getElementById('mensaje');
+    const robotDiv = document.getElementById('robot');
+    const robotTriste = document.getElementById('robot-triste');
+
+    const sonidoCorrecto = document.getElementById('sonido-correcto');
+    const sonidoIncorrecto = document.getElementById('sonido-incorrecto');
+    const sonidoTic = document.getElementById('sonido-tic');
+    const sonidoFracaso = document.getElementById('sonido-fracaso');
+    const sonidoVictoria = document.getElementById('sonido-victoria');
+    const sonidoIntento = document.getElementById('sonido-intento');
+
+    // Crear tablero
+    for (let i = 1; i <= 20; i++) {
+      const btn = document.createElement('button');
+      btn.className = 'num-btn';
+      btn.id = 'btn-' + i;
+      btn.textContent = i;
+      btn.onclick = () => elegirPregunta(btn);
+      tablero.appendChild(btn);
+    }
+
+    function elegirPregunta(boton) {
+      if (preguntasRestantes.length === 0) preguntasRestantes = [...preguntasOrigen];
+      const idx = Math.floor(Math.random() * preguntasRestantes.length);
+      const pregunta = preguntasRestantes.splice(idx, 1)[0];
+      preguntaActiva = pregunta; botonActivo = boton;
+
+      preguntaDiv.textContent = pregunta.p;
+      opcionesDiv.innerHTML = '';
+      pregunta.o.forEach(op => {
+        const b = document.createElement('button');
+        b.className = 'opcion';
+        b.textContent = op;
+        b.onclick = () => verificarRespuesta(op, pregunta.c, boton);
+        opcionesDiv.appendChild(b);
+      });
+      iniciarConteo();
+    }
+
+    function iniciarConteo() {
+      detenerConteo();
+      tiempo = 15; // <-- 15 segundos por pregunta
+      contadorDiv.textContent = `⏳ Tiempo: ${tiempo}s`;
+      sonidoTic.loop = true;
+      sonidoTic.play().catch(()=>{});
+      timer = setInterval(() => {
+        tiempo--;
+        contadorDiv.textContent = `⏳ Tiempo: ${tiempo}s`;
+        if (tiempo <= 0) { detenerConteo(); fracasar("⏰ ¡Se acabó el tiempo!"); }
+      }, 1000);
+    }
+
+    function detenerConteo() {
+      if (timer) clearInterval(timer);
+      timer = null;
+      try { sonidoTic.pause(); sonidoTic.currentTime = 0; } catch(e){}
+      contadorDiv.textContent = '';
+    }
+
+    function verificarRespuesta(opcion, correcta, boton) {
+      detenerConteo();
+      if (opcion === correcta) {
+        puntos += 10;
+        puntosSpan.textContent = puntos;
+        mensajeDiv.textContent = "✅ ¡Correcto!";
+        sonidoCorrecto.play().catch(()=>{});
+        boton.classList.add('apagado'); boton.disabled = true;
+        if (puntos >= 100) setTimeout(winGame, 600);
+      } else {
+        mensajeDiv.textContent = "❌ Incorrecto";
+        sonidoIncorrecto.play().catch(()=>{});
+        setTimeout(()=>fracasar("❌ Has fallado."), 5500);
+      }
+    }
+
+    function fracasar(texto) {
+      mensajeDiv.textContent = texto;
+      if (puntos >= 50 && puntos < 100) {
+        robotTriste.style.display = 'block';
+        sonidoIntento.play().catch(()=>{});
+      } else {
+        sonidoFracaso.play().catch(()=>{});
+      }
+      setTimeout(() => reiniciarJuego("💀 Reiniciando..."), 3800);
+    }
+
+    function winGame() {
+      mensajeDiv.textContent = "🎉 ¡Ganaste!";
+      robotDiv.style.display = 'block';
+      sonidoVictoria.play().catch(()=>{});
+      if ('speechSynthesis' in window) {
+        const utter = new SpeechSynthesisUtterance("¡Ganaste, felicidades!");
+        utter.lang = 'es-ES'; window.speechSynthesis.speak(utter);
+      }
+      document.querySelectorAll('#tablero .num-btn').forEach(b => b.disabled = true);
+      opcionesDiv.innerHTML = '';
+    }
+
+    function reiniciarJuego(alertText="") {
+      detenerConteo(); window.speechSynthesis.cancel();
+      puntos = 0; puntosSpan.textContent = puntos;
+      preguntasRestantes = [...preguntasOrigen];
+      preguntaDiv.textContent = ''; opcionesDiv.innerHTML = '';
+      contadorDiv.textContent = ''; mensajeDiv.textContent = '';
+      robotDiv.style.display = 'none'; robotTriste.style.display = 'none';
+      document.querySelectorAll('#tablero .num-btn').forEach(b => { b.disabled = false; b.classList.remove('apagado'); });
+    }
+  </script>
+</body>
+</html>
